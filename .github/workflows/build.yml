@@ -1,0 +1,36 @@
+name: Build APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Unzip project
+        run: |
+          Z=$(ls FirasCraft-Android*.zip | head -1)
+          I=$(ls icon*.png 2>/dev/null | head -1)
+          echo "zip=$Z icon=$I"
+          unzip -q -o "$Z" -d proj
+          if [ -n "$I" ]; then cp "$I" icon.png; fi
+          if [ -f Firas_Craft.html ]; then cp Firas_Craft.html proj/game/Firas_Craft.html; fi
+          mkdir -p proj/app/src/main/assets
+          curl -fsSL -o proj/app/src/main/assets/three.min.js https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js
+          python3 proj/tools/patch_game.py proj/game/Firas_Craft.html proj/app/src/main/assets/index.html
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FirasCraft-APK
+          path: proj/app/build/outputs/apk/debug/*.apk
